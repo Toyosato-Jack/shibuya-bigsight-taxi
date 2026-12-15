@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<title>交通安全タクシー 〜渋谷駅→東京ビッグサイト〜</title>
+<meta name="description" content="Three.jsで作った交通安全タクシーゲーム。渋谷スクランブル交差点からレインボーブリッジを渡って東京ビッグサイトへ。標識と信号を守って安全運転！" />
+<meta property="og:title" content="交通安全タクシー 〜渋谷駅→東京ビッグサイト〜" />
+<meta property="og:description" content="標識を守って安全運転！違反するとパトカーが追ってくる、ブラウザで遊べる3Dタクシーゲーム" />
+<meta property="og:type" content="website" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div id="view"></div>
+
+<div id="loading">
+  <div class="lcard">
+    <div class="logo small">🚕 交通安全タクシー</div>
+    <div class="lbar"><div id="loadBar"></div></div>
+    <div id="loadMsg">起動中…</div>
+  </div>
+</div>
+
+<div id="title" class="screen">
+  <div class="card title-card">
+    <div class="kicker">TOKYO SAFE DRIVING</div>
+    <h1 class="logo">🚕 交通安全タクシー</h1>
+    <div class="sub">渋谷駅 <span>→</span> 東京ビッグサイト</div>
+    <p class="lead">お客様を乗せて渋谷スクランブル交差点から六本木・東京タワー・芝浦ループ・レインボーブリッジを通って東京ビッグサイトへ。<b>道路標識と信号を守って安全運転！</b> 違反を重ねるとパトカーが追ってきます。</p>
+    <div class="opts">
+      <div class="opt"><span>画質</span><div class="seg q"><button data-v="high">高</button><button data-v="mid">中</button><button data-v="low">低</button></div></div>
+      <div class="opt"><span>時間帯</span><div class="seg t"><button data-v="day">昼</button><button data-v="evening">夕暮れ</button><button data-v="night">夜</button></div></div>
+    </div>
+    <button id="startBtn" class="big">出発する ▶</button>
+    <details class="howto">
+      <summary>操作方法・ルール</summary>
+      <div class="cols">
+        <div>
+          <h3>操作</h3>
+          <table>
+            <tr><td>W / ↑</td><td>アクセル</td></tr>
+            <tr><td>S / ↓</td><td>ブレーキ・後退</td></tr>
+            <tr><td>A D / ← →</td><td>ハンドル</td></tr>
+            <tr><td>スペース</td><td>ブレーキ</td></tr>
+            <tr><td>Q / E</td><td>ウインカー（左 / 右）</td></tr>
+            <tr><td>C</td><td>カメラ切替</td></tr>
+            <tr><td>H</td><td>クラクション</td></tr>
+            <tr><td>Esc / P</td><td>ポーズ</td></tr>
+          </table>
+          <p class="note">スマホは画面のボタンで操作できます。ゲームパッドにも対応。</p>
+        </div>
+        <div>
+          <h3>守るべきこと</h3>
+          <ul>
+            <li>最高速度を守る（+10km/h以上で違反）</li>
+            <li>赤信号で停止線を越えない</li>
+            <li>「止まれ」では停止線の手前で完全停止</li>
+            <li>横断歩道に歩行者がいたら止まる</li>
+            <li>センターラインをはみ出さない・逆走しない</li>
+            <li>進入禁止の道に入らない・歩道を走らない</li>
+            <li>右左折の前にウインカーを出す</li>
+            <li>駐車禁止区間で止まり続けない</li>
+          </ul>
+          <p class="note">違反点数が2点たまるとパトカーが出動。停止命令に従って止まれば反則切符で済みますが、累積6点（免停相当）や逃走は<b>検挙</b>でゲームオーバー。</p>
+        </div>
+      </div>
+      <h3>登場する標識</h3>
+      <div id="legend" class="legend"></div>
+    </details>
+    <div class="credit">HDRI: Poly Haven (CC0) ／ Three.js r187 ／ 地図はデフォルメしたゲーム用です</div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="progress"></div>
+  <div id="guide">
+    <div id="gArrow">⬆</div>
+    <div class="gtext"><div id="gMain"></div><div id="gSub"></div></div>
+    <div id="sigLight" class="sig"><i class="g"></i><i class="y"></i><i class="r"></i><span id="sigDist"></span></div>
+  </div>
+  <div id="gWarn"></div>
+  <div id="mapWrap"><canvas id="minimap" width="210" height="210"></canvas><div id="cpName"></div></div>
+  <div id="banner"></div>
+  <div id="toasts"></div>
+  <div id="speedWrap">
+    <canvas id="speedo" width="220" height="220"></canvas>
+    <div class="turns"><span id="turnL">◀</span><span id="turnR">▶</span></div>
+    <div id="limitWrap"><img id="limitSign" alt=""><small>制限速度</small></div>
+    <div id="nextSignWrap"><img id="nextSign" alt=""><small>次の標識 <b id="nextDist"></b></small></div>
+  </div>
+  <div id="meter">
+    <div class="mrow big"><span>運賃</span><b id="fare">¥500</b></div>
+    <div class="mrow"><span>距離</span><b id="dist">0.0km</b><span>時間</span><b id="time">0:00</b></div>
+    <div class="mrow"><span>違反点数</span><b id="points">0点</b><span>警戒</span><b id="stars" class="stars">☆☆☆☆☆</b></div>
+    <div class="mrow"><span>満足度</span><div class="sat"><div id="satBar"></div></div></div>
+  </div>
+  <div id="policeAlert"><div id="policeText"></div></div>
+  <button id="pauseBtn" class="icon">⏸</button>
+  <div id="fps"></div>
+</div>
+
+<div id="touch">
+  <div class="tl"><button id="tLeft">◀</button><button id="tRight">▶</button></div>
+  <div class="tm"><button id="tSigL">⬅ ウインカー</button><button id="tCam">📷</button><button id="tPause">⏸</button><button id="tSigR">ウインカー ➡</button></div>
+  <div class="tr"><button id="tBrake">ブレーキ</button><button id="tGas">アクセル</button></div>
+</div>
+
+<div id="pause" class="screen">
+  <div class="card">
+    <h2>ポーズ中</h2>
+    <div class="opts">
+      <div class="opt"><span>画質</span><div class="seg q"><button data-v="high">高</button><button data-v="mid">中</button><button data-v="low">低</button></div></div>
+      <div class="opt"><span>時間帯</span><div class="seg t"><button data-v="day">昼</button><button data-v="evening">夕暮れ</button><button data-v="night">夜</button></div></div>
+    </div>
+    <button id="muteBtn" class="mid">🔊 サウンド：ON</button>
+    <div class="row"><button id="resumeBtn" class="big">再開</button></div>
+    <div class="row"><button id="restartBtn" class="mid">最初からやり直す</button><button id="titleBtn" class="mid">タイトルへ</button></div>
+  </div>
+</div>
+
+<div id="result" class="screen">
+  <div class="card result-card">
+    <div id="resTitle"></div>
+    <div class="rhead"><div id="resRank"></div><div id="resMsg"></div></div>
+    <div id="resStats" class="stats"></div>
+    <h3>違反の記録</h3>
+    <ul id="resViol"></ul>
+    <h3>結果をシェアしよう</h3>
+    <img id="shareImg" alt="シェア用の結果カード">
+    <div class="share">
+      <a id="xBtn" class="sbtn x" target="_blank" rel="noopener">𝕏 でポスト</a>
+      <a id="lineBtn" class="sbtn line" target="_blank" rel="noopener">LINEで送る</a>
+      <a id="fbBtn" class="sbtn fb" target="_blank" rel="noopener">Facebook</a>
+      <button id="webShareBtn" class="sbtn web">📤 その他で共有</button>
+      <button id="dlBtn" class="sbtn dl">🖼 画像を保存</button>
+      <button id="copyBtn" class="sbtn copy">🔗 リンクをコピー</button>
+    </div>
+    <div class="row"><button id="retryBtn" class="big">もう一度走る</button><button id="titleBtn2" class="mid">タイトルへ</button></div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
