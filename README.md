@@ -50,7 +50,7 @@
 
 ## 技術メモ
 
-- **Three.js r187 と Vite**。GitHub Pages には GitHub Actions でビルドして公開しています（`base: /shibuya-bigsight-taxi/`）。
+- **Three.js r187 と Vite**。GitHub Pages では、ビルドした `dist/` を `gh-pages` ブランチに置いて公開しています（`base: /shibuya-bigsight-taxi/`）。GitHub Actions で自動公開したい場合は、`tools/github-pages-deploy.yml` を `.github/workflows/` に移してください。そのうえで、Pages の公開元を「GitHub Actions」に切り替えます。
 - **HDR 環境光（IBL）**：Poly Haven の HDRI（CC0）を `HDRLoader` で読み込みます。`PMREMGenerator` でプリフィルタした環境マップを、反射と拡散の環境光に使っています。太陽の向きは HDRI のいちばん明るい点から推定しています。夕暮れと夜は `Sky` シェーダーから PMREM 環境を生成します。
 - **間接光・バウンスライト（近似）**：
   - HDRI の IBL と HemisphereLight で、地面からの照り返しを近似しています。
