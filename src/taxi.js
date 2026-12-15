@@ -82,7 +82,7 @@ export class Player {
     this.pitch += (-Math.atan(A.grade) - this.longA * 0.006 - this.pitch) * Math.min(1, dt * 6);
     this.roll += (-this.latA * 0.01 - this.roll) * Math.min(1, dt * 5);
     // ウインカー
-    if (this.signal) { this.signalT += dt; this.blink += dt; if (this.signalT > 25) this.signal = null; }
+    if (this.signal) { this.signalT += dt; this.blink += dt; } // ウインカーは右左折が終わるまで点いたまま（自動解除は main.js）
     this.wheelSpin += nv * dt / 0.33;
     this.sync();
   }

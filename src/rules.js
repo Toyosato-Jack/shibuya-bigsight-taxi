@@ -9,7 +9,7 @@ export class Rules {
   reset() {
     this.records = []; this.points = 0; this.pending = 0; this.fines = 0;
     this.spd = { t: 0, band: 0, cool: 0, rec: null }; this.wrongSideT = 0; this.wrongSideEp = false; this.wrongWayT = 0; this.wrongWayEp = false;
-    this.sidewalkT = 0; this.sidewalkEp = false; this.stubDone = new Set(); this.turnOk = {}; this.turnDone = new Set();
+    this.sidewalkT = 0; this.sidewalkEp = false; this.stubDone = new Set(); this.turnOk = {}; this.turnWarn = {}; this.turnDone = new Set();
     this.stopMin = {}; this.stopDone = new Set(); this.parkT = 0; this.parkDone = new Set(); this.crashCool = 0; this.cwDone = new Set(); this.redDone = new Set();
     this.overLimit = false; this.excess = 0;
   }
@@ -51,11 +51,13 @@ export class Rules {
         }
       }
     }
-    // 合図不履行（右左折）
+    // 合図不履行（右左折）：交差点の 120m 手前から曲がり終わりまでに正しいウインカーが出ていれば OK。
+    // 出ていなければまず警告、曲がり終わっても出ていなければ違反。
     for (const T of this.L.turns) {
-      const X = T.X; const ws = X.sA - 45, we = X.sA;
+      const X = T.X; const ws = X.sA - 120, we = X.sB + 6;
       if (s > ws && s < we && p.signal === T.dir) this.turnOk[X.id] = true;
-      if (p.prevS < X.sA && s >= X.sA && !this.turnDone.has(X.id)) {
+      if (s > X.sA - 70 && s < X.sA && !this.turnOk[X.id] && !this.turnWarn[X.id] && p.v > 0.5) { this.turnWarn[X.id] = true; this.cb({ info: true, warn: true, text: 'ウインカーを出しましょう（' + (T.dir === 'R' ? '右' : '左') + 'ウインカー：画面下のボタン / ' + (T.dir === 'R' ? 'E' : 'Q') + ' キー）' }); }
+      if (p.prevS < we && s >= we && !this.turnDone.has(X.id)) {
         this.turnDone.add(X.id);
         if (!this.turnOk[X.id]) this.add('turnSignal', (T.dir === 'R' ? '右折' : '左折') + 'の合図なし'); else this.cb({ info: true, text: 'ウインカー OK！', good: true });
       }

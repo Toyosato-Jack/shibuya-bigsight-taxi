@@ -20,7 +20,7 @@ import { QUALITY, ARREST_POINTS, REAL_ROUTE_KM } from './config.js';
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const BASE = import.meta.env.BASE_URL;
-const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+let isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 
 const G = { auto: !!params.get('auto'), apStop: {}, sim: parseInt(params.get('sim') || '1'), fixed: !!params.get('fixed'), state: 'loading', time: 0, T: 0, fare: 500, realKm: 0, satisfaction: 80, slowT: 0, events: [], tod: params.get('t') || 'day', quality: params.get('q') || (isTouch ? 'low' : 'high') };
 window.__game = G;
@@ -93,6 +93,7 @@ function startGame() {
 }
 
 function onViolation(rec) {
+  if (rec.info && rec.warn) { G.hud.toast('🔔 ' + rec.text, 'info', 3200); return; }
   if (rec.info) { G.hud.toast('✅ ' + rec.text, 'good', 2000); G.audio.good(); bumpSat(1.5); return; }
   G.hud.toast('<b>⚠ ' + rec.name + '</b>' + (rec.extra ? '<br><small>' + rec.extra + '</small>' : '') + '<br><small>違反点数 +' + rec.points + (rec.fine ? ' ／ 反則金 ' + yen(rec.fine) : ' ／ 赤切符（罰金）') + '</small>', 'bad', 4200);
   G.audio.violation();
@@ -121,7 +122,7 @@ function autopilot(dt) {
   { const fx = Math.sin(p.h), fz = Math.cos(p.h); for (const { p: q } of G.traffic.allPeds()) { if (q.fallen || q.x == null) continue; const dx = q.x - p.x, dz = q.z - p.z; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 1 && ahead < 22 && side < 2.6) target = Math.min(target, Math.max(0, (ahead - 5) * 0.4)); } }
   for (const c of G.traffic.cars) { if (c.dir < 0 || Math.abs(c.lat - p.lat) > 2.2) continue; const gap = c.s - p.s - (c.len + 4.4) / 2; if (gap > 0 && gap < 40) target = Math.min(target, Math.max(0, (gap - 4) * 0.4 + c.v * 0.8)); }
   const T = G.layout.turns.find(t => t.X.sA > p.s); if (T && T.X.sA - p.s < 40 && p.signal !== T.dir) p.setSignal(T.dir);
-  if (p.signal && (!T || T.X.sA - p.s > 60)) { if (p.s > (G.lastTurnS || 0)) p.signal = null; }
+  if (p.signal && !T && p.s > (G.lastTurnS || 0) + 40) p.signal = null;
   const dv = target - p.v;
   return { throttle: dv > 0.3 ? Math.min(1, dv * 0.5) : 0, brake: dv < -0.5 ? Math.min(1, -dv * 0.35) : (target < 0.2 && p.v < 0.6 ? 1 : 0), steer: THREE.MathUtils.clamp(d * 3.0, -1, 1), reverse: false };
 }
@@ -142,7 +143,7 @@ function setupUI() {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     if (G.state === 'play') {
-      if (e.code === 'KeyQ') G.player.setSignal('L'); if (e.code === 'KeyE') G.player.setSignal('R');
+      if (e.code === 'KeyQ') { G.player.setSignal('L'); G.syncSigBtns && G.syncSigBtns(); } if (e.code === 'KeyE') { G.player.setSignal('R'); G.syncSigBtns && G.syncSigBtns(); }
       if (e.code === 'KeyC') G.hud.toast('📷 カメラ：' + G.cam.next(), 'info', 1200);
       if (e.code === 'KeyH') G.audio.horn();
       if (e.code === 'Escape' || e.code === 'KeyP') pause();
@@ -152,10 +153,36 @@ function setupUI() {
   });
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-  const hold = (id, k) => { const el = $(id); const on = (e) => { e.preventDefault(); touch[k] = 1; el.classList.add('down'); }; const off = (e) => { e.preventDefault(); touch[k] = 0; el.classList.remove('down'); }; el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off); };
+  // 長押しボタン（ハンドル・アクセル・ブレーキ）：ポインターごとに保持し、指がボタンの外に滑っても解除しない
+  const hold = (id, k) => {
+    const el = $(id); let pid = null;
+    const release = () => { pid = null; touch[k] = 0; el.classList.remove('down'); };
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (pid !== null) return; pid = e.pointerId; touch[k] = 1; el.classList.add('down'); try { el.setPointerCapture(e.pointerId); } catch (_) {} });
+    const up = (e) => { if (pid === null || e.pointerId !== pid) return; release(); };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+    el._release = release;
+  };
   hold('tLeft', 'l'); hold('tRight', 'r'); hold('tGas', 'gas'); hold('tBrake', 'brake');
-  $('tSigL').addEventListener('click', () => G.player.setSignal('L')); $('tSigR').addEventListener('click', () => G.player.setSignal('R'));
-  $('tCam').addEventListener('click', () => G.hud.toast('📷 カメラ：' + G.cam.next(), 'info', 1200)); $('tPause').addEventListener('click', pause);
+  // タップボタン：pointerdown で即反応する。複数指タッチでは 2 本目以降の指に click が合成されないため、click には頼らない
+  const tap = (id, fn) => {
+    const el = $(id); let lastPointer = -1e9;
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.pointerType === 'mouse' && e.button !== 0) return; lastPointer = performance.now(); el.classList.add('down'); fn(); });
+    const undown = () => el.classList.remove('down');
+    el.addEventListener('pointerup', undown); el.addEventListener('pointercancel', undown); el.addEventListener('lostpointercapture', undown); el.addEventListener('pointerleave', undown);
+    el.addEventListener('click', (e) => { if (performance.now() - lastPointer < 800) return; if (e.detail === 0) fn(); }); // キーボード操作（Enter/Space）のみ
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  };
+  const syncSigBtns = () => { $('tSigL').classList.toggle('on', G.player.signal === 'L'); $('tSigR').classList.toggle('on', G.player.signal === 'R'); };
+  G.syncSigBtns = syncSigBtns;
+  tap('tSigL', () => { G.player.setSignal('L'); syncSigBtns(); }); tap('tSigR', () => { G.player.setSignal('R'); syncSigBtns(); });
+  tap('tCam', () => G.hud.toast('📷 カメラ：' + G.cam.next(), 'info', 1200)); tap('tPause', pause);
+  // タッチ操作を検出したらタッチボタンを表示（タッチ対応 PC など判定漏れ対策）
+  addEventListener('touchstart', () => { if (!isTouch) { isTouch = true; document.body.classList.add('touch'); if (G.state === 'play') $('touch').classList.add('show'); } }, { passive: true });
+  // 画面回転・復帰時に押しっぱなし状態が残らないようにする
+  const releaseAll = () => { for (const id of ['tLeft', 'tRight', 'tGas', 'tBrake']) { const el = $(id); if (el._release) el._release(); } touch.l = touch.r = touch.gas = touch.brake = 0; };
+  addEventListener('resize', releaseAll); addEventListener('orientationchange', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   $('pauseBtn').addEventListener('click', pause);
   $('startBtn').addEventListener('click', startGame);
   $('resumeBtn').addEventListener('click', resume);
@@ -182,6 +209,9 @@ function update(dt) {
   rules.blocked = G.traffic.cars.some(c => c.dir > 0 && Math.abs(c.lat - p.lat) < 2 && c.s - p.s > 0 && c.s - p.s < 14);
   rules.update(dt, G.time, p, p.frozen > 0);
   rules.crosswalkCheck(p, G.traffic.groups);
+  // ウインカーの自動解除：右左折が終わったら消す
+  if (p.signal) { for (const T of G.layout.turns) { if (T.dir === p.signal && p.s > T.X.sB + 8 && p.s < T.X.sB + 40) { p.signal = null; G.syncSigBtns && G.syncSigBtns(); } } }
+  if (G.syncSigBtns && G._sigShown !== p.signal) { G._sigShown = p.signal; G.syncSigBtns(); }
   // 壁・柱
   if (p.wallHit > 4 && cool('wall', 1.5)) { G.audio.bump(); bumpSat(-6, pick(['いたっ！', 'ぶつけないでくださいよ…'])); } else if (p.wallHit > 1.5 && cool('wall2', 1)) G.audio.bump();
   p.wallHit = 0;

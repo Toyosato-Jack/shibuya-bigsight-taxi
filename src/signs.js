@@ -121,7 +121,7 @@ export class Signs {
     const housing = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.44, 0.24), this.mHousing); housing.castShadow = true; g.add(housing);
     const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.04), new THREE.MeshStandardMaterial({ color: 0x24272a, roughness: 0.6 })); back.position.z = -0.14; g.add(back);
     const disc = new THREE.CircleGeometry(0.16, 20);
-    [['G', 0.42], ['Y', 0], ['R', -0.42]].forEach(([k, x]) => { const m = new THREE.Mesh(disc, mats[k]); m.position.set(x, 0, 0.125); g.add(m); const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.18, 16, 1, true, -Math.PI / 2, Math.PI), this.mHousing); vis.rotation.x = Math.PI / 2; vis.rotation.y = 0; vis.position.set(x, 0.02, 0.2); g.add(vis); });
+    [['G', -0.42], ['Y', 0], ['R', 0.42]].forEach(([k, x]) => { const m = new THREE.Mesh(disc, mats[k]); m.position.set(x, 0, 0.125); g.add(m); const vis = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.18, 16, 1, true, -Math.PI / 2, Math.PI), this.mHousing); vis.rotation.x = Math.PI / 2; vis.rotation.y = 0; vis.position.set(x, 0.02, 0.2); g.add(vis); });
     g.position.copy(pos); g.rotation.y = yaw; this.g.add(g); return g;
   }
   pedHead(matsP, pos, yaw) {
